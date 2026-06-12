@@ -1,0 +1,569 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>엑셀 합치기</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=Inter:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --paper:#FBFAF6;
+    --grid:#E7E3D8;
+    --grid-strong:#D8D3C4;
+    --ink:#1C1B19;
+    --muted:#6B665C;
+    --faint:#9A958A;
+    --accent:#1F7A4D;
+    --accent-deep:#16603C;
+    --accent-soft:#E4F0E9;
+    --danger:#B4452F;
+    --danger-soft:#F6E7E2;
+    --display:'Space Grotesk',system-ui,sans-serif;
+    --body:'Inter',system-ui,sans-serif;
+    --mono:'IBM Plex Mono',ui-monospace,monospace;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{height:100%}
+  body{
+    font-family:var(--body);
+    color:var(--ink);
+    background-color:var(--paper);
+    background-image:
+      linear-gradient(var(--grid) 1px,transparent 1px),
+      linear-gradient(90deg,var(--grid) 1px,transparent 1px);
+    background-size:26px 26px;
+    background-position:-1px -1px;
+    line-height:1.5;
+    -webkit-font-smoothing:antialiased;
+    padding:32px 20px 80px;
+  }
+  .wrap{max-width:760px;margin:0 auto}
+
+  header{margin-bottom:28px}
+  .eyebrow{
+    font-family:var(--mono);
+    font-size:12px;
+    letter-spacing:.14em;
+    text-transform:uppercase;
+    color:var(--accent-deep);
+    margin-bottom:10px;
+  }
+  h1{
+    font-family:var(--display);
+    font-weight:600;
+    font-size:15px;
+    letter-spacing:-.01em;
+    line-height:1.3;
+  }
+  h1 .stack{
+    display:inline-block;position:relative;
+  }
+  .lede{
+    margin-top:14px;
+    color:var(--muted);
+    font-size:15px;
+    max-width:54ch;
+  }
+
+  .panel{
+    background:#fff;
+    border:1px solid var(--grid-strong);
+    border-radius:4px;
+    box-shadow:0 1px 0 var(--grid-strong);
+  }
+
+  /* drop zone */
+  .drop{
+    margin-top:24px;
+    padding:38px 24px;
+    text-align:center;
+    border:1.5px dashed var(--grid-strong);
+    border-radius:6px;
+    background:
+      repeating-linear-gradient(0deg,transparent,transparent 21px,var(--grid) 21px,var(--grid) 22px),
+      repeating-linear-gradient(90deg,transparent,transparent 21px,var(--grid) 21px,var(--grid) 22px),
+      #fff;
+    cursor:pointer;
+    transition:border-color .15s ease,background-color .15s ease,transform .1s ease;
+  }
+  .drop:hover{border-color:var(--accent)}
+  .drop.over{
+    border-color:var(--accent);
+    border-style:solid;
+    box-shadow:inset 0 0 0 3px var(--accent-soft);
+  }
+  .drop-icon{
+    width:46px;height:46px;margin:0 auto 14px;
+    display:grid;place-items:center;
+    color:var(--accent-deep);
+  }
+  .drop-icon svg{width:46px;height:46px}
+  .drop strong{font-family:var(--display);font-weight:600;font-size:18px;display:block}
+  .drop span{font-size:13px;color:var(--muted);display:block;margin-top:6px}
+  .drop .formats{font-family:var(--mono);font-size:11px;color:var(--faint);margin-top:10px;letter-spacing:.04em}
+
+  /* file list */
+  .files{margin-top:20px;display:none}
+  .files.show{display:block}
+  .files-head{
+    display:flex;align-items:baseline;justify-content:space-between;
+    margin-bottom:10px;
+  }
+  .files-head h2{
+    font-family:var(--display);font-weight:500;font-size:14px;
+    letter-spacing:.02em;
+  }
+  .clear-all{
+    background:none;border:none;cursor:pointer;
+    font-family:var(--mono);font-size:12px;color:var(--faint);
+    text-decoration:underline;text-underline-offset:2px;
+  }
+  .clear-all:hover{color:var(--danger)}
+  ul.file-list{list-style:none}
+  .file-row{
+    display:flex;align-items:center;gap:12px;
+    padding:11px 14px;
+    background:#fff;border:1px solid var(--grid-strong);
+    border-radius:4px;margin-bottom:8px;
+    animation:slideIn .22s ease both;
+  }
+  @keyframes slideIn{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
+  .file-tab{
+    flex:none;width:30px;height:34px;border-radius:2px;
+    background:var(--accent-soft);
+    border:1px solid var(--accent);
+    position:relative;
+  }
+  .file-tab::after{
+    content:"";position:absolute;left:5px;right:5px;top:8px;height:1px;
+    background:var(--accent);
+    box-shadow:0 5px 0 var(--accent),0 10px 0 var(--accent);
+    opacity:.55;
+  }
+  .file-meta{flex:1;min-width:0}
+  .file-name{
+    font-size:14px;font-weight:500;
+    white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+  }
+  .file-stat{font-family:var(--mono);font-size:12px;color:var(--muted);margin-top:2px}
+  .file-stat .err{color:var(--danger)}
+  .remove{
+    flex:none;background:none;border:none;cursor:pointer;
+    width:28px;height:28px;border-radius:4px;color:var(--faint);
+    display:grid;place-items:center;
+  }
+  .remove:hover{background:var(--danger-soft);color:var(--danger)}
+  .remove svg{width:16px;height:16px}
+
+  /* options */
+  .options{margin-top:22px;padding:18px 20px;display:none}
+  .options.show{display:block}
+  .options h2{
+    font-family:var(--display);font-weight:500;font-size:14px;
+    letter-spacing:.02em;margin-bottom:14px;
+  }
+  .opt{display:flex;align-items:flex-start;gap:12px;padding:9px 0;border-top:1px solid var(--grid)}
+  .opt:first-of-type{border-top:none;padding-top:0}
+  .switch{
+    flex:none;position:relative;width:42px;height:24px;margin-top:1px;cursor:pointer;
+  }
+  .switch input{position:absolute;opacity:0;width:100%;height:100%;cursor:pointer;margin:0}
+  .track{
+    position:absolute;inset:0;border-radius:999px;
+    background:var(--grid-strong);transition:background .18s ease;
+  }
+  .knob{
+    position:absolute;top:3px;left:3px;width:18px;height:18px;border-radius:50%;
+    background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.25);transition:left .18s ease;
+  }
+  .switch input:checked + .track{background:var(--accent)}
+  .switch input:checked + .track .knob{left:21px}
+  .switch input:focus-visible + .track{outline:2px solid var(--accent);outline-offset:2px}
+  .opt-label{flex:1}
+  .opt-label .t{font-size:14px;font-weight:500}
+  .opt-label .d{font-size:12.5px;color:var(--muted);margin-top:2px}
+  .opt-select{
+    margin-top:9px;
+  }
+  .opt-select select{
+    font-family:var(--body);font-size:13px;
+    padding:7px 30px 7px 11px;border:1px solid var(--grid-strong);border-radius:4px;
+    background:#fff;color:var(--ink);cursor:pointer;
+    appearance:none;
+    background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%236B665C' stroke-width='2.5'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");
+    background-repeat:no-repeat;background-position:right 10px center;
+  }
+
+  /* action */
+  .action{margin-top:24px;display:flex;flex-wrap:wrap;gap:14px;align-items:center}
+  .btn{
+    font-family:var(--display);font-weight:600;font-size:15px;letter-spacing:.01em;
+    border:none;border-radius:5px;cursor:pointer;
+    padding:14px 26px;display:inline-flex;align-items:center;gap:9px;
+    transition:transform .08s ease,background .15s ease,box-shadow .15s ease;
+  }
+  .btn:active{transform:translateY(1px)}
+  .btn-primary{background:var(--accent);color:#fff;box-shadow:0 2px 0 var(--accent-deep)}
+  .btn-primary:hover{background:var(--accent-deep)}
+  .btn-primary:disabled{background:var(--grid-strong);color:var(--faint);box-shadow:none;cursor:not-allowed}
+  .btn svg{width:18px;height:18px}
+  .status{font-family:var(--mono);font-size:13px;color:var(--muted)}
+  .status.ok{color:var(--accent-deep)}
+  .status.bad{color:var(--danger)}
+
+  /* result */
+  .result{margin-top:26px;display:none}
+  .result.show{display:block}
+  .result-summary{
+    padding:16px 20px;display:flex;flex-wrap:wrap;gap:26px;
+    border-left:3px solid var(--accent);
+  }
+  .stat .n{font-family:var(--mono);font-size:24px;font-weight:500;color:var(--ink);line-height:1}
+  .stat .l{font-size:12px;color:var(--muted);margin-top:5px;letter-spacing:.02em}
+  .preview-wrap{margin-top:16px}
+  .preview-head{
+    font-family:var(--mono);font-size:12px;color:var(--faint);
+    letter-spacing:.06em;text-transform:uppercase;margin-bottom:8px;
+  }
+  .table-scroll{overflow:auto;border:1px solid var(--grid-strong);border-radius:4px;max-height:340px}
+  table{border-collapse:collapse;font-size:12.5px;white-space:nowrap;width:100%}
+  th,td{padding:6px 11px;border-right:1px solid var(--grid);border-bottom:1px solid var(--grid);text-align:left}
+  th{
+    background:#fff;font-family:var(--mono);font-weight:500;font-size:11.5px;
+    color:var(--muted);position:sticky;top:0;
+    box-shadow:inset 0 -1px 0 var(--grid-strong);
+  }
+  tbody tr:nth-child(even) td{background:#FCFBF8}
+  td{color:var(--ink)}
+  .src-col{color:var(--accent-deep);font-family:var(--mono)}
+
+  footer{margin-top:40px;font-family:var(--mono);font-size:11.5px;color:var(--faint);text-align:center;letter-spacing:.03em}
+  footer b{color:var(--muted);font-weight:500}
+
+  @media (max-width:520px){
+    body{padding:22px 14px 60px}
+    .drop{padding:30px 16px}
+    .result-summary{gap:18px}
+  }
+  @media (prefers-reduced-motion:reduce){
+    *{animation:none !important;transition:none !important}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="eyebrow">엑셀 병합 · 한 시트로</div>
+    <h1>여러 엑셀을 <span class="stack">한 장</span>으로 쌓기</h1>
+    <p class="lede">파일을 골라 놓으면 각 파일의 행을 하나의 시트에 차례로 이어 붙입니다. 열 구조가 조금씩 달라도 헤더 이름을 기준으로 맞춰 줍니다.</p>
+  </header>
+
+  <div class="drop panel" id="drop" tabindex="0" role="button" aria-label="엑셀 파일 선택">
+    <div class="drop-icon">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M14 3v4a1 1 0 0 0 1 1h4"/>
+        <path d="M5 21V5a2 2 0 0 1 2-2h7l5 5v13a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2z"/>
+        <path d="M9 13h6M9 16h6"/>
+      </svg>
+    </div>
+    <strong>파일 끌어다 놓기</strong>
+    <span>또는 클릭해서 여러 개 선택</span>
+    <span class="formats">.xlsx · .xls · .csv</span>
+    <input type="file" id="fileInput" accept=".xlsx,.xls,.csv" multiple hidden>
+  </div>
+
+  <section class="files" id="filesSection">
+    <div class="files-head">
+      <h2 id="filesTitle">선택한 파일</h2>
+      <button class="clear-all" id="clearAll">모두 비우기</button>
+    </div>
+    <ul class="file-list" id="fileList"></ul>
+  </section>
+
+  <section class="options panel" id="optionsSection">
+    <h2>합치는 방식</h2>
+    <div class="opt">
+      <label class="switch"><input type="checkbox" id="optHeader" checked><span class="track"><span class="knob"></span></span></label>
+      <div class="opt-label">
+        <div class="t">첫 행을 헤더로 처리</div>
+        <div class="d">각 파일의 첫 줄을 머리글로 보고 한 번만 남깁니다. 열 이름이 같은 칸끼리 정렬됩니다. 끄면 모든 줄을 그대로 이어 붙입니다.</div>
+      </div>
+    </div>
+    <div class="opt">
+      <label class="switch"><input type="checkbox" id="optSource"><span class="track"><span class="knob"></span></span></label>
+      <div class="opt-label">
+        <div class="t">출처 파일명 열 추가</div>
+        <div class="d">각 행이 어느 파일에서 왔는지 맨 앞에 한 열로 표시합니다.</div>
+      </div>
+    </div>
+    <div class="opt">
+      <div style="flex:none;width:42px"></div>
+      <div class="opt-label">
+        <div class="t">읽을 시트</div>
+        <div class="opt-select">
+          <select id="optSheet">
+            <option value="first">각 파일의 첫 번째 시트만</option>
+            <option value="all">각 파일의 모든 시트</option>
+          </select>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <div class="action" id="actionRow" style="display:none">
+    <button class="btn btn-primary" id="mergeBtn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"/><path d="m7 12 5 5 5-5"/><path d="M5 21h14"/></svg>
+      합치고 다운로드
+    </button>
+    <span class="status" id="status"></span>
+  </div>
+
+  <section class="result" id="resultSection">
+    <div class="result-summary panel">
+      <div class="stat"><div class="n" id="statFiles">0</div><div class="l">파일</div></div>
+      <div class="stat"><div class="n" id="statRows">0</div><div class="l">데이터 행</div></div>
+      <div class="stat"><div class="n" id="statCols">0</div><div class="l">열</div></div>
+    </div>
+    <div class="preview-wrap">
+      <div class="preview-head">미리보기 · 처음 50행</div>
+      <div class="table-scroll"><table id="previewTable"></table></div>
+    </div>
+  </section>
+
+  <footer>모든 처리는 <b>이 브라우저 안에서</b> 일어납니다 · 파일이 외부로 전송되지 않습니다</footer>
+</div>
+
+<script>
+(function(){
+  "use strict";
+  const $ = id => document.getElementById(id);
+  const drop = $("drop"), input = $("fileInput");
+  const filesSection = $("filesSection"), fileList = $("fileList"), filesTitle = $("filesTitle");
+  const optionsSection = $("optionsSection"), actionRow = $("actionRow");
+  const mergeBtn = $("mergeBtn"), statusEl = $("status");
+  const resultSection = $("resultSection");
+
+  let files = []; // {id, file, rows: AoA|null, sheetCount, error}
+  let nextId = 1;
+
+  function setStatus(msg, kind){
+    statusEl.textContent = msg || "";
+    statusEl.className = "status" + (kind ? " " + kind : "");
+  }
+
+  // ---- read a file into array-of-arrays (per chosen sheet mode) ----
+  async function readWorkbook(file, sheetMode){
+    const buf = await file.arrayBuffer();
+    const wb = XLSX.read(buf, {type:"array"});
+    const sheetNames = sheetMode === "all" ? wb.SheetNames : wb.SheetNames.slice(0,1);
+    let combined = [];
+    sheetNames.forEach(name=>{
+      const ws = wb.Sheets[name];
+      if(!ws) return;
+      const rows = XLSX.utils.sheet_to_json(ws, {header:1, raw:false, defval:""});
+      // drop fully-empty trailing rows
+      while(rows.length && rows[rows.length-1].every(c=>c==="")) rows.pop();
+      combined = combined.concat(rows);
+    });
+    return {rows: combined, sheetCount: wb.SheetNames.length};
+  }
+
+  async function ingest(fileObjs){
+    const sheetMode = $("optSheet").value;
+    for(const f of fileObjs){
+      const entry = {id:nextId++, file:f, rows:null, sheetCount:0, error:null};
+      files.push(entry);
+      renderFiles();
+      try{
+        const {rows, sheetCount} = await readWorkbook(f, sheetMode);
+        entry.rows = rows;
+        entry.sheetCount = sheetCount;
+      }catch(err){
+        entry.error = "읽을 수 없는 파일";
+      }
+      renderFiles();
+    }
+    refreshUI();
+  }
+
+  function dataRowCount(entry){
+    if(!entry.rows) return 0;
+    const useHeader = $("optHeader").checked;
+    return useHeader ? Math.max(0, entry.rows.length - 1) : entry.rows.length;
+  }
+
+  function renderFiles(){
+    fileList.innerHTML = "";
+    files.forEach(entry=>{
+      const li = document.createElement("li");
+      li.className = "file-row";
+      let stat;
+      if(entry.error){
+        stat = '<span class="err">'+entry.error+'</span>';
+      }else if(entry.rows === null){
+        stat = "읽는 중…";
+      }else{
+        const rc = dataRowCount(entry);
+        const sheetTxt = entry.sheetCount>1 ? " · 시트 "+entry.sheetCount+"개" : "";
+        stat = rc.toLocaleString()+"행"+sheetTxt;
+      }
+      li.innerHTML =
+        '<div class="file-tab"></div>'+
+        '<div class="file-meta"><div class="file-name"></div><div class="file-stat">'+stat+'</div></div>'+
+        '<button class="remove" aria-label="제거"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg></button>';
+      li.querySelector(".file-name").textContent = entry.file.name;
+      li.querySelector(".remove").onclick = ()=>{
+        files = files.filter(x=>x.id!==entry.id);
+        renderFiles(); refreshUI();
+      };
+      fileList.appendChild(li);
+    });
+    filesTitle.textContent = "선택한 파일 ("+files.length+")";
+  }
+
+  function refreshUI(){
+    const has = files.length>0;
+    filesSection.classList.toggle("show", has);
+    optionsSection.classList.toggle("show", has);
+    actionRow.style.display = has ? "flex" : "none";
+    const ready = files.some(f=>f.rows && f.rows.length);
+    mergeBtn.disabled = !ready;
+    if(!has){ resultSection.classList.remove("show"); setStatus(""); }
+  }
+
+  // recompute row counts when header option flips
+  $("optHeader").addEventListener("change", renderFiles);
+
+  // re-read all files if sheet mode changes
+  $("optSheet").addEventListener("change", async ()=>{
+    const mode = $("optSheet").value;
+    for(const entry of files){
+      if(entry.error) continue;
+      try{
+        const {rows, sheetCount} = await readWorkbook(entry.file, mode);
+        entry.rows = rows; entry.sheetCount = sheetCount;
+      }catch(e){ entry.error="읽을 수 없는 파일"; entry.rows=null; }
+    }
+    renderFiles(); refreshUI();
+  });
+
+  // ---- merge logic ----
+  function buildMerged(){
+    const useHeader = $("optHeader").checked;
+    const addSource = $("optSource").checked;
+    const valid = files.filter(f=>f.rows && f.rows.length);
+
+    let outHeader = [];
+    let outRows = [];
+
+    if(useHeader){
+      // union of headers, in order of first appearance
+      const headerIndex = new Map(); // name -> col position
+      const order = [];
+      valid.forEach(entry=>{
+        const hdr = entry.rows[0] || [];
+        hdr.forEach((h,i)=>{
+          const key = (h===""? "(빈 열 "+(i+1)+")" : String(h));
+          if(!headerIndex.has(key)){ headerIndex.set(key, order.length); order.push(key); }
+        });
+      });
+      outHeader = order.slice();
+      valid.forEach(entry=>{
+        const hdr = (entry.rows[0]||[]).map((h,i)=> h===""? "(빈 열 "+(i+1)+")" : String(h));
+        const colMap = hdr.map(h=>headerIndex.get(h));
+        for(let r=1;r<entry.rows.length;r++){
+          const src = entry.rows[r];
+          const line = new Array(outHeader.length).fill("");
+          src.forEach((val,i)=>{ const pos=colMap[i]; if(pos!=null) line[pos]=val; });
+          if(addSource) line.unshift(entry.file.name);
+          outRows.push(line);
+        }
+      });
+      if(addSource) outHeader = ["출처 파일명", ...outHeader];
+    }else{
+      // positional stack, no header semantics
+      let maxCols = 0;
+      valid.forEach(e=>e.rows.forEach(r=>{ if(r.length>maxCols) maxCols=r.length; }));
+      valid.forEach(entry=>{
+        entry.rows.forEach(src=>{
+          const line = new Array(maxCols).fill("");
+          src.forEach((v,i)=>line[i]=v);
+          if(addSource) line.unshift(entry.file.name);
+          outRows.push(line);
+        });
+      });
+      outHeader = null; // no header row
+    }
+
+    const aoa = outHeader ? [outHeader, ...outRows] : outRows;
+    const colCount = aoa.reduce((m,r)=>Math.max(m,r.length),0);
+    return {aoa, outHeader, outRows, fileCount:valid.length, colCount};
+  }
+
+  function renderPreview(aoa, hasHeader){
+    const table = $("previewTable");
+    table.innerHTML = "";
+    if(!aoa.length) return;
+    const limit = Math.min(aoa.length, hasHeader ? 51 : 50);
+    let startRow = 0;
+    if(hasHeader){
+      const thead = document.createElement("thead");
+      const tr = document.createElement("tr");
+      aoa[0].forEach(h=>{ const th=document.createElement("th"); th.textContent=h; tr.appendChild(th); });
+      thead.appendChild(tr); table.appendChild(thead);
+      startRow = 1;
+    }
+    const tbody = document.createElement("tbody");
+    for(let r=startRow;r<limit;r++){
+      const tr=document.createElement("tr");
+      aoa[r].forEach((c,ci)=>{ const td=document.createElement("td");
+        if($("optSource").checked && ci===0) td.className="src-col";
+        td.textContent=c; tr.appendChild(td); });
+      tbody.appendChild(tr);
+    }
+    table.appendChild(tbody);
+  }
+
+  mergeBtn.addEventListener("click", ()=>{
+    try{
+      setStatus("합치는 중…");
+      const {aoa, outHeader, outRows, fileCount, colCount} = buildMerged();
+      if(!aoa.length){ setStatus("합칠 데이터가 없습니다.", "bad"); return; }
+
+      const ws = XLSX.utils.aoa_to_sheet(aoa);
+      const wb = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb, ws, "합본");
+      XLSX.writeFile(wb, "합본_"+new Date().toISOString().slice(0,10)+".xlsx");
+
+      $("statFiles").textContent = fileCount.toLocaleString();
+      $("statRows").textContent = outRows.length.toLocaleString();
+      $("statCols").textContent = colCount.toLocaleString();
+      renderPreview(aoa, !!outHeader);
+      resultSection.classList.add("show");
+      setStatus("완료 · "+outRows.length.toLocaleString()+"행 다운로드됨", "ok");
+    }catch(err){
+      setStatus("오류: "+(err && err.message ? err.message : "처리 실패"), "bad");
+    }
+  });
+
+  // ---- input wiring ----
+  drop.addEventListener("click", ()=>input.click());
+  drop.addEventListener("keydown", e=>{ if(e.key==="Enter"||e.key===" "){e.preventDefault();input.click();} });
+  input.addEventListener("change", e=>{ ingest(Array.from(e.target.files)); input.value=""; });
+
+  ["dragenter","dragover"].forEach(ev=>drop.addEventListener(ev, e=>{ e.preventDefault(); drop.classList.add("over"); }));
+  ["dragleave","drop"].forEach(ev=>drop.addEventListener(ev, e=>{ e.preventDefault(); if(ev==="dragleave" && drop.contains(e.relatedTarget)) return; drop.classList.remove("over"); }));
+  drop.addEventListener("drop", e=>{
+    const dropped = Array.from(e.dataTransfer.files).filter(f=>/\.(xlsx|xls|csv)$/i.test(f.name));
+    if(dropped.length) ingest(dropped);
+    else setStatus("엑셀(.xlsx/.xls) 또는 .csv 파일만 받을 수 있습니다.", "bad");
+  });
+
+  $("clearAll").addEventListener("click", ()=>{ files=[]; renderFiles(); refreshUI(); });
+})();
+</script>
+</body>
+</html>
